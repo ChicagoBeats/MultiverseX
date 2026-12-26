@@ -4,13 +4,33 @@ jobs:
   win:
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
         arch: [x64, Win32]
     steps:
       - uses: actions/checkout@v4
       - run: cmake -B build -A ${{ matrix.arch }}
-      - run: cmake --build build --config Release --parallel
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --parallel 2>&1 | Tee-Object -FilePath build.log
+          exit $LASTEXITCODE
+      - name: Show errors
+        if: failure()
+        shell: pwsh
+        run: Select-String -Path build.log -Pattern 'error' | Select-Object -First 25 | ForEach-Object { $_.Line }
       - uses: actions/upload-artifact@v4
         with:
-          name: MultiverseX-size-${{ matrix.arch }}
-          path: build/MultiverseX_artefacts/Release/VST3/MultiverseX.vst3
+          name: MultiverseX-2-VST3-${{ matrix.arch }}
+          path: |
+            build/MultiverseX2_artefacts/Release/VST3/MultiverseX 2.vst3
+            build/MultiverseX2_artefacts/Release/Standalone/MultiverseX 2.exe
+  linux-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (syntax/DSP check)
+        run: |
+          sudo apt-get update && sudo apt-get install -y libasound2-dev libfreetype6-dev libx11-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev mesa-common-dev libcurl4-openssl-dev
+          cmake -B build-linux -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-linux --config Release --parallel
