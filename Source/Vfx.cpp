@@ -156,7 +156,7 @@ void VfxRenderer::ensureAtlas(int var, float fontPx, int cell)
     if (atlas.isValid() && atlasVar == var && atlasCell == cell && std::abs(atlasPx - fontPx) < 0.01f) return;
     juce::String gl;
     switch (var) {
-        case 0: for (int cp = 0xFF71; cp <= 0xFF9D; ++cp) gl += juce::String::charToString((juce_wchar)cp);
+        case 0: for (int cp = 0xFF71; cp <= 0xFF9D; ++cp) gl += juce::String::charToString((juce::juce_wchar) cp);
                 gl += "0123456789"; break;
         case 1: gl = "01"; break;
         case 2: gl = "0123456789ABCDEF"; break;
