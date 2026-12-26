@@ -305,6 +305,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout MultiverseXProcessor::layout
     f("wtPosEnv", "WT Pos < Filter Env", -1, 1, 0);
     f("master", "Master", 0, 1, 0.7f);
     f("inGain", "Input Gain", 0, 2, 1);
+    l.add(std::make_unique<APF>("loudness", "Loudness", juce::NormalisableRange<float>(0.f, 18.f, 0.1f), 5.f,
+                                juce::AudioParameterFloatAttributes().withLabel(" dB")));
     // ---- FX rack
     f("fxMix", "FX Rack Wet/Dry", 0, 1, 1);
     f("morph", "FX Morph A<>B", 0, 1, 0);
@@ -405,6 +407,8 @@ void MultiverseXProcessor::prepareToPlay(double sr, int block) {
     for (auto& f : fx) f.prepare(sr, block);
     synthBuf.setSize(2, juce::jmax(block, 512)); sampBuf.setSize(2, juce::jmax(block, 512)); dryBuf.setSize(2, juce::jmax(block, 512));
     keyboardState.reset();
+    outStage.prepare(sr);
+    setLatencySamples(outStage.latency());
 }
 
 void MultiverseXProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer& midi) {
@@ -467,6 +471,8 @@ void MultiverseXProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::Mid
     for (int c = 0; c < nch; ++c) buf.addFrom(c, 0, sampBuf, c, 0, n, 1.f);   // dry sample on top of the FX
 
     buf.applyGain(pMaster->load());
+    outStage.process(buf.getWritePointer(0), nch > 1 ? buf.getWritePointer(1) : nullptr, n,
+                     apvts.getRawParameterValue("loudness")->load());   // very last stage
     visLevel = juce::jlimit(0.f, 1.f, buf.getMagnitude(0, n) * 2.f);
 }
 

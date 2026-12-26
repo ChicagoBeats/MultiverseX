@@ -311,7 +311,7 @@ MultiverseXEditor::MultiverseXEditor(MultiverseXProcessor& p)
       kBlend(p.apvts, "engBlend", "Eng A<>B"), kDetune(p.apvts, "detune", "Detune"), kCutoff(p.apvts, "cutoff", "Cutoff"),
       kRes(p.apvts, "res", "Resonance"), kDrive(p.apvts, "drive", "Drive"), kMix(p.apvts, "mixBlend", "Synth<>Sample"),
       kSynthVol(p.apvts, "synthVol", "Synth Vol dB"), kSampVol(p.apvts, "sVol", "Sample Vol dB"), kSend(p.apvts, "sFxSend", "Sample>FX"),
-      kMaster(p.apvts, "master", "Master"), kIn(p.apvts, "inGain", "Input"), kFenv(p.apvts, "fEnv", "Filt Env Amt"),
+      kMaster(p.apvts, "master", "Master"), kLoud(p.apvts, "loudness", "Loudness"), kIn(p.apvts, "inGain", "Input"), kFenv(p.apvts, "fEnv", "Filt Env Amt"),
       kL1R(p.apvts, "lfo1Rate", "LFO1 Rate"), kL1C(p.apvts, "lfo1Cut", "LFO1>Cut"),
       kL2R(p.apvts, "lfo2Rate", "LFO2 Rate"), kL2P(p.apvts, "lfo2Pitch", "LFO2>Pitch"),
       envAmp(p.apvts, "atk", "dec", "sus", "rel", "AMP ENVELOPE  (drag the dots)"),
@@ -362,7 +362,7 @@ MultiverseXEditor::MultiverseXEditor(MultiverseXProcessor& p)
     for (auto* pg : { &pageSynth, &pageWt, &pageSamp, &pageFx, &pageSkin }) content.addAndMakeVisible(*pg);
 
     // ---------------- synth page
-    for (auto* k : { &kBlend, &kDetune, &kCutoff, &kRes, &kDrive, &kMix, &kSynthVol, &kSampVol, &kSend, &kMaster, &kFenv, &kL1R, &kL1C, &kL2R, &kL2P }) pageSynth.addAndMakeVisible(*k);
+    for (auto* k : { &kBlend, &kDetune, &kCutoff, &kRes, &kDrive, &kMix, &kSynthVol, &kSampVol, &kSend, &kMaster, &kLoud, &kFenv, &kL1R, &kL1C, &kL2R, &kL2P }) pageSynth.addAndMakeVisible(*k);
     pageSynth.addChildComponent(kIn); kIn.setVisible(!JucePlugin_IsSynth);
     pageSynth.addAndMakeVisible(envAmp); pageSynth.addAndMakeVisible(envFilt);
 
@@ -629,7 +629,7 @@ void MultiverseXEditor::layoutPages()
 
     // synth page
     int x = 10;
-    for (auto* k : { &kBlend, &kDetune, &kCutoff, &kRes, &kDrive, &kMix, &kSynthVol, &kSampVol, &kSend, &kMaster, &kIn }) { k->setBounds(x, 12, 84, 104); x += 92; }
+    for (auto* k : { &kBlend, &kDetune, &kCutoff, &kRes, &kDrive, &kMix, &kSynthVol, &kSampVol, &kSend, &kMaster, &kLoud, &kIn }) { k->setBounds(x, 12, 84, 104); x += 92; }
     envAmp.setBounds(10, 130, 330, 160); envFilt.setBounds(350, 130, 330, 160);
     kFenv.setBounds(690, 156, 84, 104);
     x = 10;

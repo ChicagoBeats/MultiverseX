@@ -1,4 +1,5 @@
 #pragma once
+#include "ProSound.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_dsp/juce_dsp.h>
@@ -76,6 +77,7 @@ private:
 
     std::atomic<float>* pType[kNumFxSlots]; std::atomic<float>* pOn[kNumFxSlots]; std::atomic<float>* pMix[kNumFxSlots];
     std::atomic<float>* pA[kNumFxSlots]; std::atomic<float>* pB[kNumFxSlots]; std::atomic<float>* pC[kNumFxSlots];
+    prosound::Master outStage;
     std::atomic<float>* pFxMix = nullptr; std::atomic<float>* pMaster = nullptr; std::atomic<float>* pBlend = nullptr;
     std::atomic<float>* pSynthOn = nullptr; std::atomic<float>* pInGain = nullptr; std::atomic<float>* pMorph = nullptr;
     std::atomic<float>* pSynthVol = nullptr; std::atomic<float>* pSampVol = nullptr; std::atomic<float>* pSend = nullptr; std::atomic<float>* pRandLvl = nullptr;
