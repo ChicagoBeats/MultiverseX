@@ -102,6 +102,11 @@ void VfxRenderer::paint(juce::Graphics& g, juce::Rectangle<float> area, const Sk
     case VfxStarfield:   paintStarfield(g); break;
     case VfxMedia:       paintMedia(g); break;
     case VfxGradient:    paintGradient(g); break;
+    case VfxMandala:     paintCyma(g, 0); break;
+    case VfxChladni:     paintCyma(g, 1); break;
+    case VfxRipple:      paintCyma(g, 2); break;
+    case VfxFerro:       paintCyma(g, 3); break;
+    case VfxEndless:     paintCyma(g, 4); break;
     default: break;
     }
 
@@ -151,7 +156,7 @@ void VfxRenderer::ensureAtlas(int var, float fontPx, int cell)
     if (atlas.isValid() && atlasVar == var && atlasCell == cell && std::abs(atlasPx - fontPx) < 0.01f) return;
     juce::String gl;
     switch (var) {
-        case 0: for (int cp = 0xFF71; cp <= 0xFF9D; ++cp) gl += juce::String::charToString(cp);
+        case 0: for (int cp = 0xFF71; cp <= 0xFF9D; ++cp) gl += juce::String::charToString((juce_wchar)cp);
                 gl += "0123456789"; break;
         case 1: gl = "01"; break;
         case 2: gl = "0123456789ABCDEF"; break;

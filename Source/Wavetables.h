@@ -14,7 +14,7 @@
 class WtBank
 {
 public:
-    static constexpr int kFrames = 16, kLen = 1024, kTables = 8, kFolders = 9, kUserFolder = 8, kUserSlots = 16, kDrawnSlot = 15;   // slot 15 = your drawn wave
+    static constexpr int kFrames = 16, kLen = 1024, kTables = 8, kFolders = 9, kUserFolder = 8, kUserSlots = 16;
 
     static WtBank& get();
     const float* frame(int folder, int table, int f) const;      // kLen samples
@@ -23,12 +23,11 @@ public:
     juce::String tableName(int folder, int table) const;
 
     // User wavetables: put WAVs in Documents\Hazel Bandz\MultiverseX\Wavetables
-    // (single cycle, or frames of 2048 samples like Serum). Up to 16.
+    // (single cycle, or frames of 2048 samples like common wavetable synths). Up to 16.
     static juce::File userDir();
     int scanUserFolder();                          // reloads every file in the folder, returns count
     int importUserFile(const juce::File& f);       // copies the file into the folder, returns its slot or -1
     bool loadUser(int slot, const juce::File& f);
-    void setDrawn(const std::vector<float>& points);   // single-cycle wave drawn in the editor -> User table 16
 
 private:
     WtBank();

@@ -311,8 +311,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout MultiverseXProcessor::layout
     juce::StringArray fxNames; for (auto& t : kFxTypes) fxNames.add(t.name);
     struct Def { int type; bool on; float mix, a, b, c; };
     const Def defs[kNumFxSlots] = {
-        {1, false, 1.f, 0.3f, 0.8f, 0.f}, {4, false, 0.5f, 0.3f, 0.4f, 0.5f}, {7, true, 0.2f, 0.7f, 0.4f, 0.3f},
-        {8, true, 0.25f, 0.8f, 0.4f, 1.f}, {0, false, 1.f, 0.5f, 0.5f, 0.5f}, {0, false, 1.f, 0.5f, 0.5f, 0.5f},
+        {1, false, 1.f, 0.3f, 0.8f, 0.f}, {4, false, 0.5f, 0.3f, 0.4f, 0.5f}, {7, false, 0.2f, 0.7f, 0.4f, 0.3f},
+        {8, false, 0.25f, 0.8f, 0.4f, 1.f}, {0, false, 1.f, 0.5f, 0.5f, 0.5f}, {0, false, 1.f, 0.5f, 0.5f, 0.5f},
         {0, false, 1.f, 0.5f, 0.5f, 0.5f}, {0, false, 1.f, 0.5f, 0.5f, 0.5f} };
     for (int s = 1; s <= kNumFxSlots; ++s) {
         const juce::String p = "fx" + juce::String(s) + "_", n = "FX" + juce::String(s) + " ";
@@ -332,6 +332,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout MultiverseXProcessor::layout
     l.add(std::make_unique<juce::AudioParameterInt>("sSlices", "Slices", 2, 32, 8));
     l.add(std::make_unique<juce::AudioParameterBool>("sLoop", "Loop", false));
     l.add(std::make_unique<juce::AudioParameterBool>("sRev", "Reverse", false));
+    l.add(std::make_unique<juce::AudioParameterBool>("visualsOn", "Visuals On", false));
+    l.add(std::make_unique<juce::AudioParameterBool>("themeOn", "Custom Theme On", false));
     l.add(std::make_unique<juce::AudioParameterBool>("synthOn", "Synth On", true));
     l.add(std::make_unique<juce::AudioParameterBool>("randLevels", "Randomizer Sets Levels (-5..0 dB)", true));
     l.add(std::make_unique<juce::AudioParameterChoice>("sMode", "Sampler Mode", juce::StringArray{"Map", "Slice"}, 0));
@@ -350,7 +352,7 @@ juce::AudioProcessor::BusesProperties MultiverseXProcessor::makeBuses()
 static juce::File defaultSkinFile()
 {
     return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-        .getChildFile("Hazel Bandz").getChildFile("MultiverseX").getChildFile("default.mvxskin");
+        .getChildFile("Hazel Bandz").getChildFile("MultiverseX 2").getChildFile("default.mvxskin");
 }
 
 MultiverseXProcessor::MultiverseXProcessor()
@@ -358,10 +360,6 @@ MultiverseXProcessor::MultiverseXProcessor()
       apvts(*this, nullptr, "MVX", layout())
 {
     for (auto& n : noteVel) n = 0.f;
-    {   // default drawn wave = a sine
-        std::vector<float> d(128); for (int i = 0; i < 128; ++i) d[(size_t)i] = std::sin(juce::MathConstants<float>::twoPi * (float)i / 128.f);
-        setDrawnWave(d);
-    }
     WtBank::get().scanUserFolder();   // loads any WAVs from Documents\\Hazel Bandz\\MultiverseX\\Wavetables
     synth.addSound(new MxSound());
     for (int i = 0; i < 128; ++i) synth.addVoice(new MxVoice(*this));
@@ -484,6 +482,24 @@ void MultiverseXProcessor::applyEngine(int i) {
     setP("atk", e.atk); setP("rel", e.rel);
 }
 
+// v: cutoff, res, attack, decay, sustain, release, reverb, chorus, delay
+void MultiverseXProcessor::applyPatch(int wave, const juce::String& name, const float* v, bool keepB) {
+    const int shape = wave == 0 ? 1 : wave == 1 ? 2 : wave == 2 ? 3 : 0;   // saw, square, triangle, sine
+    juce::Array<int> match;
+    for (int i = 0; i < kNumEngines; ++i) if (kEngines[i].shapes[0] == shape) match.add(i);
+    const int eng = match.isEmpty() ? 0 : match[(name.hashCode() & 0x7fffffff) % match.size()];
+    setP("engine", (float)eng); if (!keepB) { setP("engine2", (float)eng); setP("engBlend", 0.f); } setP("oscMix", 0.f);
+    setP("detune", kEngines[eng].detune); setP("cutoff", v[0]); setP("res", v[1] * 0.55f);
+    setP("atk", v[2]); setP("dec", v[3]); setP("sus", v[4]); setP("rel", v[5]);
+    setP("fEnv", 0.f); setP("lfo1Cut", 0.f); setP("lfo2Pitch", 0.f); setP("drive", 0.05f);
+    // FX slots 6-8 carry the preset's chorus / delay / reverb
+    const int type[3] = { 4, 7, 8 }; const float mix[3] = { v[7], v[8], v[6] };
+    for (int k = 0; k < 3; ++k) {
+        const juce::String p = "fx" + juce::String(6 + k) + "_";
+        setP(p + "type", (float)type[k]); setP(p + "on", mix[k] > 0.01f ? 1.f : 0.f); setP(p + "mix", mix[k]);
+    }
+}
+
 void MultiverseXProcessor::randomizeLevels() {
     // the randomizer never leaves -5..0 dB. Only YOU can push the volumes past that.
     juce::Random r;
@@ -560,7 +576,6 @@ void MultiverseXProcessor::getStateInformation(juce::MemoryBlock& d) {
     apvts.state.setProperty("samplePath", samplePath, nullptr);
     if (auto xml = apvts.copyState().createXml()) {
         xml->setAttribute("sceneA", joinFloats(sceneA)); xml->setAttribute("sceneB", joinFloats(sceneB));
-        xml->setAttribute("drawnWave", joinFloats(drawn));
         { const juce::ScopedLock sl(skinLock); xml->addChildElement(skin.toXml().release()); }
         copyXmlToBinary(*xml, d);
     }
@@ -572,7 +587,6 @@ void MultiverseXProcessor::setStateInformation(const void* d, int n) {
             xml->removeChildElement(sx, true);
         }
         sceneA = splitFloats(xml->getStringAttribute("sceneA")); sceneB = splitFloats(xml->getStringAttribute("sceneB"));
-        { auto dw = splitFloats(xml->getStringAttribute("drawnWave")); if (dw.size() >= 8) setDrawnWave(dw); }
         apvts.replaceState(juce::ValueTree::fromXml(*xml));
         auto path = apvts.state.getProperty("samplePath").toString();
         if (path.isNotEmpty()) { auto f = mvxResolve(path); if (f.existsAsFile()) loadSample(f); }

@@ -36,6 +36,7 @@ private:
     void paintTropical(juce::Graphics&); void paintTrees(juce::Graphics&);   void paintNeon(juce::Graphics&);
     void paintStudio(juce::Graphics&);   void paintCar(juce::Graphics&);     void paintAurora(juce::Graphics&);
     void paintStarfield(juce::Graphics&); void paintMedia(juce::Graphics&);  void paintGradient(juce::Graphics&);
+    void paintCyma(juce::Graphics&, int kind);
 
     // sub-helpers
     void ensureAtlas(int var, float fontPx, int cell);

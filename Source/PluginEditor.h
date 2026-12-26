@@ -186,22 +186,6 @@ private:
     MultiverseXProcessor& proc;
 };
 
-// ------------------------------------------------------------------ draw-your-own single-cycle wave
-class DrawView : public juce::Component
-{
-public:
-    explicit DrawView(MultiverseXProcessor& p) : proc(p) {}
-    void paint(juce::Graphics&) override;
-    void mouseDown(const juce::MouseEvent& e) override { lastIdx = -1; paintAt(e); }
-    void mouseDrag(const juce::MouseEvent& e) override { paintAt(e); }
-    void setPreset(int kind);      // 0 sine, 1 saw, 2 square, 3 triangle
-    void smooth();
-private:
-    void paintAt(const juce::MouseEvent& e);
-    MultiverseXProcessor& proc;
-    int lastIdx = -1; float lastVal = 0.f;
-};
-
 // ------------------------------------------------------------------ one FX rack slot
 class FxSlotView : public juce::Component
 {
@@ -253,6 +237,11 @@ public:
 };
 
 // ------------------------------------------------------------------ the editor
+#include "PresetBrowser.h"
+#include "SampleFolders.h"
+#include "VisualBrowser.h"
+#include "TrinityPanel.h"
+
 class MultiverseXEditor : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
@@ -295,6 +284,18 @@ private:
     // header
     juce::ComboBox engineBox, engine2Box;
     juce::TextButton prev{ "<" }, next{ ">" }, rnd{ "Random" }, hideBtn{ "Hide UI" };
+    juce::TextButton browseBtnP{ "Presets" }, visBtn{ "VISUALS" }, trinityBtn{ "TRINITY" }, diceBtn{ "Dice" }, undoBtn{ "Undo" }, redoBtn{ "Redo" };
+    std::unique_ptr<VisualBrowser> visualBrowser;
+    std::unique_ptr<TrinityPanel> trinityPanel;
+    std::vector<juce::String> undoStack, redoStack;
+    juce::String snapshotState(); void restoreState(const juce::String&); void pushHistory();
+    std::unique_ptr<PresetBrowser> browser;
+    juce::TextButton foldBtn{ "One-Shots" };
+    std::unique_ptr<SampleFolders> folders;
+    int homeVisual = -1;
+    juce::TextButton zoomOut{ "-" }, zoomIn{ "+" }, zoomPct{ "45%" };   // interface size (25% - 200%)
+    float uiZoom = 0.45f;
+    void setZoom(float z);
     juce::ToggleButton randLvl{ "Rand levels" };
     std::unique_ptr<BA> randLvlAtt;
     std::unique_ptr<CA> engineAtt, engine2Att;
@@ -321,8 +322,6 @@ private:
     juce::ComboBox folderBox, tableBox, warpBox, subOctBox;
     juce::TextButton loadWtBtn{ "Load wavetable WAV..." }, rescanBtn{ "Rescan User folder" };
     WavetableView wtView;
-    DrawView drawView;
-    juce::TextButton dSine{ "Sine" }, dSaw{ "Saw" }, dSq{ "Square" }, dTri{ "Tri" }, dSmooth{ "Smooth" }, dUse{ "Use drawn wave" };
     Knob kOscMix, kWtPos, kWarp, kWtPhase, kWtRand, kUni, kUniDet, kSpread, kSub, kNoise, kPosLfo, kPosEnv;
     juce::Label wtHelp;
     std::unique_ptr<CA> folderAtt, warpAtt, subOctAtt;

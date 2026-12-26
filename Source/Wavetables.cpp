@@ -256,7 +256,7 @@ bool WtBank::loadUser(int slot, const juce::File& file)
     const float* src = buf.getReadPointer(0);
 
     int frameLen = L, nSrc = 1;
-    if (L >= 4096 && (L % 2048) == 0) { frameLen = 2048; nSrc = L / 2048; }     // Serum-style multi-frame table
+    if (L >= 4096 && (L % 2048) == 0) { frameLen = 2048; nSrc = L / 2048; }     // Multi-frame multi-frame table
 
     userReady[(size_t)slot].store(0);
     float* dst = &user[(size_t)slot * kFrames * kLen];
@@ -284,9 +284,9 @@ int WtBank::scanUserFolder()
     if (!dir.isDirectory()) return 0;
     auto files = dir.findChildFiles(juce::File::findFiles, false, "*.wav;*.aif;*.aiff;*.flac");
     std::sort(files.begin(), files.end(), [](const juce::File& a, const juce::File& b) { return a.getFileName().compareIgnoreCase(b.getFileName()) < 0; });
-    for (int s = 0; s < kDrawnSlot; ++s) { userReady[(size_t)s].store(0); userNames[s] = juce::String(); }
+    for (int s = 0; s < kUserSlots; ++s) { userReady[(size_t)s].store(0); userNames[s] = juce::String(); }
     int n = 0;
-    for (auto& f : files) { if (n >= kDrawnSlot) break; if (loadUser(n, f)) ++n; }
+    for (auto& f : files) { if (n >= kUserSlots) break; if (loadUser(n, f)) ++n; }
     return n;
 }
 
@@ -296,28 +296,7 @@ int WtBank::importUserFile(const juce::File& f)
     auto dest = dir.getChildFile(f.getFileName());
     if (dest != f) f.copyFileTo(dest);
     scanUserFolder();
-    for (int s = 0; s < kDrawnSlot; ++s)
+    for (int s = 0; s < kUserSlots; ++s)
         if (userReady[(size_t)s].load() == 1 && userNames[s] == dest.getFileNameWithoutExtension().substring(0, 28)) return s;
     return -1;
-}
-
-void WtBank::setDrawn(const std::vector<float>& pts)
-{
-    if (pts.size() < 2) return;
-    const int n = (int)pts.size();
-    userReady[(size_t)kDrawnSlot].store(0);
-    float* dst = &user[(size_t)kDrawnSlot * kFrames * kLen];
-    float mean = 0.f;
-    for (int i = 0; i < kLen; ++i) {
-        const float u = (float)i / (float)kLen * (float)n;
-        const int a = (int)u; const float fr = u - (float)a;
-        const float v0 = pts[(size_t)(a % n)], v1 = pts[(size_t)((a + 1) % n)];
-        dst[i] = v0 + (v1 - v0) * fr; mean += dst[i];
-    }
-    mean /= (float)kLen;
-    for (int i = 0; i < kLen; ++i) dst[i] -= mean;
-    normalise(dst, kLen, 0.9f);
-    for (int f = 1; f < kFrames; ++f) std::copy(dst, dst + kLen, dst + (size_t)f * kLen);
-    userNames[kDrawnSlot] = "Drawn wave";
-    userReady[(size_t)kDrawnSlot].store(1);
 }

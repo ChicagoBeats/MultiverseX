@@ -204,76 +204,6 @@ void WavetableView::paint(juce::Graphics& g)
 }
 
 // ============================================================================
-//  Draw-your-own wave
-// ============================================================================
-void DrawView::paint(juce::Graphics& g)
-{
-    auto b = getLocalBounds().toFloat();
-    const auto acc = proc.skin.accent;
-    g.setColour(juce::Colours::black.withAlpha(0.5f)); g.fillRoundedRectangle(b, 8.f);
-    g.setColour(acc.withAlpha(0.6f)); g.drawRoundedRectangle(b.reduced(0.5f), 8.f, 1.5f);
-    g.setColour(juce::Colours::white.withAlpha(0.15f)); g.drawLine(b.getX(), b.getCentreY(), b.getRight(), b.getCentreY(), 1.f);
-    const auto& d = proc.drawn;
-    if (d.size() >= 2) {
-        const int n = (int)d.size();
-        juce::Path p;
-        for (int i = 0; i <= n; ++i) {
-            const float v = d[(size_t)(i % n)];
-            const float x = b.getX() + b.getWidth() * (float)i / (float)n, y = b.getCentreY() - v * b.getHeight() * 0.42f;
-            if (i == 0) p.startNewSubPath(x, y); else p.lineTo(x, y);
-        }
-        g.setColour(acc); g.strokePath(p, juce::PathStrokeType(2.4f));
-    }
-    g.setColour(proc.skin.text.withAlpha(0.7f)); g.setFont(11.f);
-    g.drawText("Draw your own single-cycle wave here  (becomes User table 16: Drawn wave)", getLocalBounds().removeFromTop(18).reduced(8, 0), juce::Justification::left);
-}
-
-void DrawView::paintAt(const juce::MouseEvent& e)
-{
-    auto d = proc.drawn;
-    const int n = (int)d.size();
-    if (n < 2 || getWidth() < 2 || getHeight() < 2) return;
-    const int idx = juce::jlimit(0, n - 1, (int)(e.position.x / (float)getWidth() * (float)n));
-    const float val = juce::jlimit(-1.f, 1.f, ((float)getHeight() * 0.5f - e.position.y) / ((float)getHeight() * 0.42f));
-    if (lastIdx < 0) d[(size_t)idx] = val;
-    else {
-        const int a = juce::jmin(lastIdx, idx), c = juce::jmax(lastIdx, idx);
-        for (int i = a; i <= c; ++i) {
-            const float t = c == a ? 1.f : (float)(i - lastIdx) / (float)(idx - lastIdx);
-            d[(size_t)i] = lastVal + (val - lastVal) * juce::jlimit(0.f, 1.f, t);
-        }
-    }
-    lastIdx = idx; lastVal = val;
-    proc.setDrawnWave(d);
-    repaint();
-}
-
-void DrawView::setPreset(int kind)
-{
-    std::vector<float> d(128);
-    for (int i = 0; i < 128; ++i) {
-        const float u = (float)i / 128.f;
-        float v = 0.f;
-        if (kind == 0) v = std::sin(juce::MathConstants<float>::twoPi * u);
-        else if (kind == 1) v = 2.f * u - 1.f;
-        else if (kind == 2) v = u < 0.5f ? 1.f : -1.f;
-        else v = u < 0.5f ? 4.f * u - 1.f : 3.f - 4.f * u;
-        d[(size_t)i] = v;
-    }
-    proc.setDrawnWave(d); repaint();
-}
-
-void DrawView::smooth()
-{
-    const auto d = proc.drawn; const int n = (int)d.size();
-    if (n < 3) return;
-    std::vector<float> o((size_t)n);
-    for (int i = 0; i < n; ++i)
-        o[(size_t)i] = 0.25f * d[(size_t)((i + n - 1) % n)] + 0.5f * d[(size_t)i] + 0.25f * d[(size_t)((i + 1) % n)];
-    proc.setDrawnWave(o); repaint();
-}
-
-// ============================================================================
 //  FX slot
 // ============================================================================
 FxSlotView::FxSlotView(MultiverseXProcessor& p, int s)
@@ -369,7 +299,7 @@ namespace
         }
     };
 
-    const char* const kTabNames[5] = { "SYNTH", "WAVETABLE", "SAMPLER", "FX RACK", "SKIN / VFX" };
+    const char* const kTabNames[5] = { "SYNTH", "WAVETABLE", "SAMPLER", "FX RACK", "OPTIONS" };
 }
 
 // ============================================================================
@@ -388,7 +318,7 @@ MultiverseXEditor::MultiverseXEditor(MultiverseXProcessor& p)
       envFilt(p.apvts, "fAtk", "fDec", "fSus", "fRel", "FILTER ENVELOPE  (drag the dots)"),
       wave(p),
       kFxMix(p.apvts, "fxMix", "FX Wet/Dry"), kMorph(p.apvts, "morph", "Morph A<>B"),
-      wtView(p), drawView(p),
+      wtView(p),
       kOscMix(p.apvts, "oscMix", "Engine<>WT"), kWtPos(p.apvts, "wtPos", "WT Position"), kWarp(p.apvts, "wtWarp", "Warp Amount"),
       kWtPhase(p.apvts, "wtPhase", "Start Phase"), kWtRand(p.apvts, "wtRand", "Phase Random"), kUni(p.apvts, "wtUni", "Unison"),
       kUniDet(p.apvts, "wtDetune", "Uni Detune"), kSpread(p.apvts, "wtSpread", "Stereo"), kSub(p.apvts, "subLevel", "Sub"),
@@ -414,7 +344,10 @@ MultiverseXEditor::MultiverseXEditor(MultiverseXProcessor& p)
     engineBox.onChange = [this] { proc.applyEngine(engineBox.getSelectedItemIndex()); };
     prev.onClick = [this] { proc.applyEngine((engineBox.getSelectedItemIndex() + kNumEngines - 1) % kNumEngines); };
     next.onClick = [this] { proc.applyEngine((engineBox.getSelectedItemIndex() + 1) % kNumEngines); };
-    rnd.onClick = [this] { proc.randomize(); };
+    rnd.onClick = [this] { pushHistory(); proc.randomize(); };
+    diceBtn.onClick = [this] { pushHistory(); proc.randomize(); }; // dice: sound design in current type (browser type-true ranges)
+    undoBtn.onClick = [this] { if (!undoStack.empty()) { redoStack.push_back(snapshotState()); restoreState(undoStack.back()); undoStack.pop_back(); } };
+    redoBtn.onClick = [this] { if (!redoStack.empty()) { undoStack.push_back(snapshotState()); restoreState(redoStack.back()); redoStack.pop_back(); } };
     hideBtn.onClick = [this] { content.setVisible(false); };
     for (auto* b : { &prev, &next, &rnd, &hideBtn }) content.addAndMakeVisible(*b);
     content.addAndMakeVisible(randLvl);
@@ -441,7 +374,7 @@ MultiverseXEditor::MultiverseXEditor(MultiverseXProcessor& p)
     warpAtt = std::make_unique<CA>(p.apvts, "wtWarpMode", warpBox);
     subOctAtt = std::make_unique<CA>(p.apvts, "subOct", subOctBox);
     tableBox.onChange = [this] { const int id = tableBox.getSelectedId(); if (id > 0) setParam("wtTable", (float)(id - 1)); };
-    for (auto* c : std::initializer_list<juce::Component*>{ &folderBox, &tableBox, &warpBox, &subOctBox, &loadWtBtn, &rescanBtn, &wtView, &wtHelp, &drawView, &dSine, &dSaw, &dSq, &dTri, &dSmooth, &dUse,
+    for (auto* c : std::initializer_list<juce::Component*>{ &folderBox, &tableBox, &warpBox, &subOctBox, &loadWtBtn, &rescanBtn, &wtView, &wtHelp,
                                                             &kOscMix, &kWtPos, &kWarp, &kWtPhase, &kWtRand, &kUni, &kUniDet, &kSpread, &kSub, &kNoise, &kPosLfo, &kPosEnv })
         pageWt.addAndMakeVisible(*c);
     loadWtBtn.onClick = [this] {
@@ -456,11 +389,7 @@ MultiverseXEditor::MultiverseXEditor(MultiverseXProcessor& p)
             });
     };
     rescanBtn.onClick = [this] { WtBank::get().scanUserFolder(); refreshTableBox(); };
-    dSine.onClick = [this] { drawView.setPreset(0); };  dSaw.onClick = [this] { drawView.setPreset(1); };
-    dSq.onClick = [this] { drawView.setPreset(2); };    dTri.onClick = [this] { drawView.setPreset(3); };
-    dSmooth.onClick = [this] { drawView.smooth(); };
-    dUse.onClick = [this] { setParam("wtFolder", (float)WtBank::kUserFolder); setParam("wtTable", (float)WtBank::kDrawnSlot); refreshTableBox(); };
-    wtHelp.setFont(juce::Font(11.5f)); wtHelp.setJustificationType(juce::Justification::topLeft);
+    wtHelp.setFont(juce::Font(12.f)); wtHelp.setJustificationType(juce::Justification::topLeft);
     wtHelp.setText("Analog: classic shapes.  Digital: glassy / metallic / PPG-style.  Spectral: partial sweeps.  Vowel: A E I O U formants.  "
                    "Organ: drawbars.  Reed / Hollow: clarinet, oboe, sax.  Bells / Glass / Metal: FM bells.  Sync / FM: sync, FM and phase tables.  "
                    "User: your own WAVs (single cycle or 2048-sample frames) from Documents\\Hazel Bandz\\MultiverseX\\Wavetables.  "
@@ -590,7 +519,7 @@ MultiverseXEditor::MultiverseXEditor(MultiverseXProcessor& p)
     setDefault.onClick = [this] {
         proc.saveDefaultSkin();
         juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Default skin saved",
-            "New MultiverseX instances will now open with this skin.\n" + mvxRoot().getFullPathName());
+            "New MultiverseX 2 instances will now open with this skin.\n" + mvxRoot().getFullPathName());
     };
 
     for (int f : { 15, 24, 30, 45, 60 }) fpsBox.addItem(juce::String(f) + " fps", f);
@@ -618,7 +547,8 @@ MultiverseXEditor::MultiverseXEditor(MultiverseXProcessor& p)
     addChildComponent(video);
 #endif
     addAndMakeVisible(resizer);
-    constrainer.setSizeLimits(480, 360, 4096, 2560);
+    constrainer.setSizeLimits(275, 195, 2200, 1560);   // 25% .. 200% of the 1100x780 design
+    constrainer.setFixedAspectRatio((double)kDW / (double)kDH);
     setConstrainer(&constrainer);
     setResizable(true, false);
 
@@ -627,14 +557,60 @@ MultiverseXEditor::MultiverseXEditor(MultiverseXProcessor& p)
     seenVersion = proc.skinVersion.load();
     applyTheme();
     syncSkinControls();
-    setSize(proc.skin.w, proc.skin.h);
+    browseBtnP.onClick = [this] {
+        if (browser == nullptr) {                       // presets load on first open
+            browser = std::make_unique<PresetBrowser>(proc);
+            content.addChildComponent(*browser);
+            browser->setBounds(20, 196, 1060, 496);
+        }
+        if (folders != nullptr) folders->setVisible(false);
+        browser->setVisible(!browser->isVisible());
+        browser->toFront(false);
+    };
+    visBtn.onClick = [this] {
+        if (visualBrowser == nullptr) { visualBrowser = std::make_unique<VisualBrowser>(proc);
+            content.addChildComponent(*visualBrowser); visualBrowser->setBounds(20, 196, 1060, 496); }
+        if (browser != nullptr) browser->setVisible(false);
+        if (trinityPanel != nullptr) trinityPanel->setVisible(false);
+        visualBrowser->setVisible(!visualBrowser->isVisible()); visualBrowser->toFront(false);
+    };
+    trinityBtn.onClick = [this] {
+        if (trinityPanel == nullptr) { trinityPanel = std::make_unique<TrinityPanel>(proc);
+            content.addChildComponent(*trinityPanel); trinityPanel->setBounds(20, 196, 1060, 496); }
+        if (browser != nullptr) browser->setVisible(false);
+        if (visualBrowser != nullptr) visualBrowser->setVisible(false);
+        trinityPanel->setVisible(!trinityPanel->isVisible()); trinityPanel->toFront(false);
+    };
+    foldBtn.onClick = [this] {
+        if (folders == nullptr) {
+            folders = std::make_unique<SampleFolders>(proc);
+            content.addChildComponent(*folders);
+            folders->setBounds(20, 196, 1060, 496);
+        }
+        if (browser != nullptr) browser->setVisible(false);
+        folders->setVisible(!folders->isVisible());
+        folders->toFront(false);
+    };
+    for (auto* b : { &browseBtnP, &visBtn, &foldBtn, &trinityBtn, &diceBtn, &undoBtn, &redoBtn }) content.addAndMakeVisible(*b);
+    zoomOut.onClick = [this] { setZoom(uiZoom - 0.05f); };
+    zoomIn.onClick = [this] { setZoom(uiZoom + 0.05f); };
+    zoomPct.onClick = [this] { setZoom(0.45f); };           // click the % to go back to the normal size
+    for (auto* b : { &zoomOut, &zoomPct, &zoomIn }) addAndMakeVisible(*b);
+    setZoom(mvxGetSetting("uiZoom", "0.45").getFloatValue());
     startTimerHz(15);
 }
 
 MultiverseXEditor::~MultiverseXEditor()
 {
     stopTimer();
+    mvxSetSetting("uiZoom", juce::String(uiZoom, 2));   // remember the size for next time
     setLookAndFeel(nullptr);
+}
+
+void MultiverseXEditor::setZoom(float z)
+{
+    z = juce::jlimit(0.25f, 2.0f, z);
+    setSize(juce::roundToInt((float)kDW * z), juce::roundToInt((float)kDH * z));
 }
 
 void MultiverseXEditor::layoutPages()
@@ -643,6 +619,8 @@ void MultiverseXEditor::layoutPages()
     content.setBounds(0, 0, kDW, kDH);
     prev.setBounds(306, 10, 34, 28); next.setBounds(344, 10, 34, 28);
     engineBox.setBounds(384, 10, 190, 28); engine2Box.setBounds(580, 10, 190, 28);
+    browseBtnP.setBounds(720, 44, 78, 28); visBtn.setBounds(802, 44, 78, 28); trinityBtn.setBounds(884, 44, 78, 28); foldBtn.setBounds(966, 44, 88, 28);
+    diceBtn.setBounds(720, 80, 78, 28); undoBtn.setBounds(802, 80, 78, 28); redoBtn.setBounds(884, 80, 78, 28);
     rnd.setBounds(776, 10, 76, 28); randLvl.setBounds(856, 10, 128, 28); hideBtn.setBounds(988, 10, 96, 28);
     for (int i = 0; i < 5; ++i) tabBtn[i].setBounds(18 + i * 140, 44, 132, 28);
     const juce::Rectangle<int> pr(20, 196, 1060, 496);
@@ -660,11 +638,8 @@ void MultiverseXEditor::layoutPages()
     // wavetable page
     folderBox.setBounds(10, 10, 210, 28); tableBox.setBounds(228, 10, 250, 28); warpBox.setBounds(486, 10, 170, 28);
     loadWtBtn.setBounds(664, 10, 200, 28); rescanBtn.setBounds(872, 10, 178, 28);
-    wtView.setBounds(10, 48, 500, 170);
-    drawView.setBounds(10, 224, 500, 130);
-    dSine.setBounds(10, 360, 60, 26); dSaw.setBounds(74, 360, 60, 26); dSq.setBounds(138, 360, 70, 26);
-    dTri.setBounds(212, 360, 50, 26); dSmooth.setBounds(266, 360, 70, 26); dUse.setBounds(344, 360, 166, 26);
-    wtHelp.setBounds(10, 392, 1030, 96);
+    wtView.setBounds(10, 50, 500, 250);
+    wtHelp.setBounds(10, 310, 500, 170);
     {
         int wx = 530, wy = 50;
         for (auto* k : { &kOscMix, &kWtPos, &kWarp, &kWtPhase, &kWtRand }) { k->setBounds(wx, wy, 100, 112); wx += 104; }
@@ -736,6 +711,17 @@ void MultiverseXEditor::resized()
     content.setTransform(juce::AffineTransform::scale(sc).translated(((float)w - (float)kDW * sc) * 0.5f, ((float)h - (float)kDH * sc) * 0.5f));
     resizer.setBounds(w - 22, h - 22, 22, 22);
     resizer.toFront(false);
+    uiZoom = sc;
+    {
+        // beside the tabs, never smaller than 16 px so it stays clickable at 25%
+        const int bh = juce::jmax(16, juce::roundToInt(28.f * sc));
+        const int bx = juce::roundToInt(736.f * sc), by = juce::roundToInt(44.f * sc);
+        zoomOut.setBounds(bx, by, bh, bh);
+        zoomPct.setBounds(bx + bh, by, bh * 9 / 4, bh);
+        zoomIn.setBounds(bx + bh + bh * 9 / 4, by, bh, bh);
+        zoomPct.setButtonText(juce::String(juce::roundToInt(sc * 100.f)) + "%");
+        for (auto* b : { &zoomOut, &zoomPct, &zoomIn }) b->toFront(false);
+    }
     if (w > 300 && h > 250) { const juce::ScopedLock sl(proc.skinLock); proc.skin.w = w; proc.skin.h = h; }
     updateVideo();
 }
@@ -892,3 +878,7 @@ void MultiverseXEditor::filesDropped(const juce::StringArray& f, int, int)
     }
 }
 
+
+juce::String MultiverseXEditor::snapshotState() { if (auto xml = proc.apvts.copyState().createXml()) return xml->toString(); return {}; }
+void MultiverseXEditor::restoreState(const juce::String& s) { if (auto xml = juce::parseXML(s)) proc.apvts.replaceState(juce::ValueTree::fromXml(*xml)); }
+void MultiverseXEditor::pushHistory() { undoStack.push_back(snapshotState()); if (undoStack.size() > 64) undoStack.erase(undoStack.begin()); redoStack.clear(); }

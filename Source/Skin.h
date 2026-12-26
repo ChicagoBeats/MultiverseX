@@ -10,13 +10,15 @@
 enum VfxType {
     VfxNone = 0, VfxGalaxy, VfxMatrix, VfxFire, VfxPyro, VfxLightning, VfxWater, VfxTropical,
     VfxWisdomTree, VfxNeonNotes, VfxStudio, VfxCar, VfxAurora, VfxStarfield, VfxMedia, VfxGradient,
+    VfxMandala, VfxChladni, VfxRipple, VfxFerro, VfxEndless,
     VfxNumTypes
 };
 
 inline const char* const kVfxNames[VfxNumTypes] = {
     "Off", "Galaxy", "Matrix Code", "Fire", "Pyro Fireworks", "Lightning / Thunder", "Water Ripples",
     "Tropical Island", "Wisdom Trees", "Neon Notes (Keysight)", "Chicago Studio Orbit",
-    "Concept Car (Dub)", "Aurora", "Starfield Warp", "Image / GIF / SVG", "Gradient"
+    "Concept Car (Dub)", "Aurora", "Starfield Warp", "Image / GIF / SVG", "Gradient",
+    "Cymatic Wavetable", "Cymatic Sand", "Cymatic Water", "Ferrofluid", "Endless Concepts"
 };
 
 // what the "Variant" slider does for each effect (shown as a hint in the skin tab)
@@ -27,7 +29,8 @@ inline const char* const kVfxVariantHint[VfxNumTypes] = {
     "0 day, 1 sunset, 2 night, 3 dusk", "0 pine 1 cedar 2 oak 3 ginkgo 4 fig 5 beech 6 willow",
     "0 neon outline, 1 solid glow, 2 teal ornate", "0 orbit outside, 1 inside, 2 top-down helix",
     "view 0 side, 1 interior TV, 2 trunk subs  |  +3 spinner rims, +6 floater rims",
-    "0-9: ribbon count/shape", "0 warp, 1 snow, 2 spiral", "fit: 0 fill, 1 fit, 2 stretch, 3 tile", "0-4: direction/style"
+    "0-9: ribbon count/shape", "0 warp, 1 snow, 2 spiral", "fit: 0 fill, 1 fit, 2 stretch, 3 tile", "0-4: direction/style",
+    "0-9: symmetry", "0-9: plate mode", "0-9: wave count", "0-9: spike count", "0-9: concept family (new shape every few seconds)"
 };
 
 constexpr int kNumLayers = 4;
@@ -83,7 +86,7 @@ struct SkinData
     SkinData()
     {
         auto& l = layers[0];
-        l.enabled = true; l.type = VfxMatrix; l.variant = 0;
+        l.enabled = false; l.type = VfxMatrix; // OFF on load, user turns visuals on l.variant = 0;
         l.c1 = juce::Colour(0xffff3030); l.c2 = juce::Colour(0xffd01010); l.c3 = juce::Colour(0xff400000);
     }
 
@@ -124,7 +127,7 @@ struct SkinData
 inline juce::File mvxRoot()
 {
     auto d = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                 .getChildFile("Hazel Bandz").getChildFile("MultiverseX");
+                 .getChildFile("Hazel Bandz").getChildFile("MultiverseX 2");
     d.createDirectory();
     return d;
 }

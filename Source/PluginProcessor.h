@@ -36,6 +36,7 @@ public:
     void applyEngine(int index);            // loads an engine's preset into the parameters
     void randomize();                       // synth randomize
     void randomizeFx();                     // FX rack randomize
+    void applyPatch(int wave, const juce::String& name, const float* v, bool keepB);   // preset browser
     void randomizeLevels();                 // random volumes, always inside -5..0 dB
     bool loadSample(const juce::File&);     // message thread only
     juce::String getSampleName() const { return juce::File(samplePath).getFileName(); }
@@ -51,10 +52,6 @@ public:
     std::atomic<int> skinVersion{ 0 };
     template <typename F> void editSkin(F&& f) { { const juce::ScopedLock sl(skinLock); f(skin); } ++skinVersion; }
     void saveDefaultSkin();
-
-    // ---- drawn wavetable (128 points, one cycle); saved with the project
-    std::vector<float> drawn;
-    void setDrawnWave(const std::vector<float>& pts) { drawn = pts; WtBank::get().setDrawn(pts); }
 
     juce::AudioProcessorValueTreeState apvts;
     juce::MidiKeyboardState keyboardState;
